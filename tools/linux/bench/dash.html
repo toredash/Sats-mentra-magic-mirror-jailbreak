@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font-family:sans-serif;background:#111;color:#eee}
+#g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px}
+.c{background:#222;border-radius:12px;padding:10px;height:120px;position:relative;overflow:hidden}
+.v{font-size:28px;font-weight:bold}
+.s{position:absolute;right:10px;top:10px;width:24px;height:24px;border:4px solid #4af;border-top-color:transparent;border-radius:50%;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+canvas{width:100%;height:50px}
+#o{position:fixed;bottom:0;left:0;right:0;background:#000c;font-size:22px;padding:6px;white-space:pre}
+</style></head><body>
+<div id=g></div><video id=vid src="bbb.mp4" muted playsinline loop width=320 style="margin:8px"></video><div id=o>running…</div>
+<script>
+// HA-like dashboard: 48 cards with live values, spinners and small charts; measures rAF smoothness,
+// a JS compute benchmark and H.264 playback, then reports to /r?... (logged by the host's http server).
+const P=new URLSearchParams(location.search), label=P.get('l')||'x';
+const g=document.getElementById('g'), o=document.getElementById('o'), cards=[];
+for(let i=0;i<48;i++){const d=document.createElement('div');d.className='c';
+ d.innerHTML='<div>Sensor '+i+'</div><div class=v>0</div><div class=s></div><canvas width=200 height=50></canvas>';
+ g.appendChild(d);cards.push({v:d.querySelector('.v'),c:d.querySelector('canvas').getContext('2d'),h:[]});}
+setInterval(()=>{for(const k of cards){const x=Math.random()*100;k.v.textContent=x.toFixed(1)+' °C';k.h.push(x);if(k.h.length>40)k.h.shift();
+ const c=k.c;c.clearRect(0,0,200,50);c.strokeStyle='#4af';c.beginPath();k.h.forEach((y,j)=>c.lineTo(j*5,50-y/2));c.stroke();}},200);
+function jsbench(){let best=1e9;for(let r=0;r<3;r++){const t=performance.now();
+ const a=[];for(let i=0;i<200000;i++)a.push(Math.random());a.sort((x,y)=>x-y);
+ let s=JSON.stringify(a.slice(0,50000));JSON.parse(s);let h=0;for(let i=0;i<3e6;i++)h=(h*31+i)|0;
+ best=Math.min(best,performance.now()-t);}return best;}
+const iv=[];let last=0,run=true;
+function f(t){if(last)iv.push(t-last);last=t;if(run)requestAnimationFrame(f);}
+setTimeout(()=>{requestAnimationFrame(f);
+ setTimeout(()=>{run=false;const n=iv.length,avg=iv.reduce((a,b)=>a+b,0)/n,slow=iv.filter(x=>x>33.4).length,
+  s=iv.slice().sort((a,b)=>a-b),p95=s[Math.floor(n*0.95)];
+  const fps=(1000/avg).toFixed(1),slowp=(100*slow/n).toFixed(1);
+  o.textContent='fps '+fps+' slow>33ms '+slowp+'% p95 '+p95.toFixed(1)+'ms\nJS…';
+  setTimeout(()=>{const js=jsbench().toFixed(0);o.textContent+=' '+js+'ms\nvideo…';
+   const v=document.getElementById('vid');let err='';v.onerror=()=>err=v.error?v.error.message:'err';v.play().catch(e=>err=String(e));
+   setTimeout(()=>{const q=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality():{totalVideoFrames:-1,droppedVideoFrames:-1};
+    const r='l='+label+'&fps='+fps+'&slow='+slowp+'&p95='+p95.toFixed(1)+'&js='+js+'&vframes='+q.totalVideoFrames+'&vdrop='+q.droppedVideoFrames+'&verr='+encodeURIComponent(err.slice(0,60))+'&ua='+encodeURIComponent(navigator.userAgent);
+    o.textContent+=' frames '+q.totalVideoFrames+' '+err+'\nDONE';new Image().src='/r?'+r;},8000);},300);},10000);},4000);
+</script></body></html>

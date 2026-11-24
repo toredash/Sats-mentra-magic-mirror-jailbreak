@@ -79,6 +79,19 @@ Scripts contain placeholder paths such as `/path/to/work/` at the top: edit them
 3. Try newer Android with DSU first (no flash writes).
 4. Only then consider a permanent install, with a rollback slice cut from your verified backup and hash-checked against the live partition.
 
+## Linux / newer Android (Android 16 and 17 as DSU guests)
+
+A third unit was backed up, unlocked and tested from a Linux PC, without root on the host (`tools/linux/`). **Android 16 (LineageOS 23.2) and Android 17 (Infinity-X 4.2) community Treble GSIs boot and work as DSU guests** on the stock Android 10 vendor and kernel 4.19 (Wi-Fi, touch, sound, YouTube with software decode, webcam stills and video). Google's own Android 16/17 GSIs do not. Not yet installed permanently in `super`.
+
+- **[docs/linux-notes.md](docs/linux-notes.md)**: the step-by-step recipe ("How to reproduce"), backup/verify scripts, the full run log and known issues.
+- [docs/android17-feasibility.md](docs/android17-feasibility.md): Android 17 status and the original GO/NO-GO study.
+- [docs/wall-panel-power-wake.md](docs/wall-panel-power-wake.md): Wi-Fi awake with the screen off (in the image), plus designs for HA wake/sleep, night power and touch-to-wake v2 (not integrated yet).
+- [docs/optimization-ideas.md](docs/optimization-ideas.md): presence wake and further tuning ideas for the GSI.
+- [docs/android-version-comparison.md](docs/android-version-comparison.md): Android 10/13/16/17 measured side by side, which to pick, Android 16 alternatives and wall-panel tuning.
+- [docs/hardware.md](docs/hardware.md): ports, chips and buses (USB-A/C, RJ45, antennas, Wi-Fi/BT, camera, codecs).
+- [docs/display.md](docs/display.md): display, touch, backlight and sensor facts (only the MPU6500 accelerometer/gyroscope is real).
+- [docs/kernel-feasibility.md](docs/kernel-feasibility.md): could a newer kernel be built? (hardware inventory; partly overtaken by the community GSIs).
+
 ## Another unit: notes from a macOS run (fork by Olsenius)
 
 [Olsenius](https://github.com/Olsenius) repeated the process on a second Rflex mirror from a Mac and kept detailed working notes (Norwegian) in his fork: **[notat.md](https://github.com/Olsenius/Sats-mentra-magic-mirror-jailbreak/blob/main/notat.md)**. Worth reading if you are not on Windows, or if you want a lighter way past the lock:

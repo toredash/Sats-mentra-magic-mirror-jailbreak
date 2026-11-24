@@ -1,0 +1,136 @@
+# Home Assistant side of docs/wall-panel-power-wake.md (sections 2 and 3). Package-style file:
+# put it in /config/packages/ (homeassistant: packages: !include_dir_named packages) or split it into
+# configuration.yaml / scripts.yaml / automations.yaml.
+# Replace: 192.168.1.50 (mirror), binary_sensor.stue_presence (PIR/mmWave), event.doorbell, notify.mobile_app_mirror.
+# secrets.yaml:  mirror_ctl_auth: "Bearer <contents of /data/local/mirror_ctl.token>"
+
+rest_command:
+  mirror_screen_on:
+    url: "http://192.168.1.50:8765/screen/on{{ '?brightness=' ~ brightness if brightness is defined else '' }}"
+    method: post
+    headers: { Authorization: !secret mirror_ctl_auth }
+    timeout: 5
+  mirror_screen_off:
+    url: "http://192.168.1.50:8765/screen/off"
+    method: post
+    headers: { Authorization: !secret mirror_ctl_auth }
+    timeout: 5
+  mirror_brightness:
+    url: "http://192.168.1.50:8765/brightness?value={{ value }}"
+    method: post
+    headers: { Authorization: !secret mirror_ctl_auth }
+    timeout: 5
+
+rest:
+  - resource: "http://192.168.1.50:8765/state"
+    headers: { Authorization: !secret mirror_ctl_auth }
+    scan_interval: 30
+    timeout: 5
+    binary_sensor:
+      - name: "Mirror screen"
+        unique_id: mirror_screen_state
+        value_template: "{{ value_json.screen == 'on' }}"
+    sensor:
+      - name: "Mirror backlight"
+        unique_id: mirror_backlight
+        value_template: "{{ value_json.brightness }}"
+
+input_boolean:
+  mirror_night:
+    name: "Mirror night mode"
+    icon: mdi:weather-night
+
+script:
+  mirror_wake:
+    alias: "Mirror: wake (HTTP, Companion fallback)"
+    mode: queued
+    fields:
+      brightness: { description: "optional 1-255", example: 40 }
+    sequence:
+      - action: rest_command.mirror_screen_on
+        data: "{{ {'brightness': brightness} if brightness is defined else {} }}"
+        response_variable: r
+        continue_on_error: true
+      - if: "{{ r is not defined or r.status is not defined or r.status != 200 }}"
+        then:
+          - action: notify.mobile_app_mirror
+            continue_on_error: true
+            data: { message: command_screen_on }
+  mirror_sleep:
+    alias: "Mirror: sleep"
+    mode: queued
+    sequence:
+      - action: rest_command.mirror_screen_off
+        response_variable: r
+        continue_on_error: true
+      - if: "{{ r is not defined or r.status is not defined or r.status != 200 }}"
+        then:   # fallback: existing adb path (device/ha/screen-scripts.yaml), if the integration is kept
+          - action: script.speil_skjerm_av
+            continue_on_error: true
+
+automation:
+  - alias: "Mirror: presence wakes the screen"
+    id: mirror_presence_on
+    mode: restart
+    trigger:
+      - trigger: state
+        entity_id: binary_sensor.stue_presence
+        to: "on"
+    condition:
+      - condition: state
+        entity_id: input_boolean.mirror_night
+        state: "off"
+    action:
+      - action: script.mirror_wake
+
+  - alias: "Mirror: no presence for 2 min -> sleep"
+    id: mirror_presence_off
+    mode: restart
+    trigger:
+      - trigger: state
+        entity_id: binary_sensor.stue_presence
+        to: "off"
+        for: { minutes: 2 }
+    action:
+      - action: script.mirror_sleep
+
+  - alias: "Mirror: night on (23:00) / off (06:30)"
+    id: mirror_night_schedule
+    trigger:
+      - trigger: time
+        at: "23:00:00"
+        id: night
+      - trigger: time
+        at: "06:30:00"
+        id: day
+    action:
+      - choose:
+          - conditions: [{ condition: trigger, id: night }]
+            sequence:
+              - action: input_boolean.turn_on
+                target: { entity_id: input_boolean.mirror_night }
+              - action: rest_command.mirror_brightness
+                data: { value: 30 }          # so a night-time wake is dim; DT floor is level 30
+                continue_on_error: true
+              - action: script.mirror_sleep
+          - conditions: [{ condition: trigger, id: day }]
+            sequence:
+              - action: input_boolean.turn_off
+                target: { entity_id: input_boolean.mirror_night }
+              - action: rest_command.mirror_brightness
+                data: { value: 102 }         # the day value measured in docs/display.md
+                continue_on_error: true
+
+  - alias: "Mirror: doorbell wakes it (dim at night)"
+    id: mirror_doorbell_wake
+    mode: single
+    trigger:
+      - trigger: state
+        entity_id: event.doorbell
+    condition:
+      - "{{ trigger.to_state.attributes.event_type == 'ring' }}"
+    action:
+      - action: script.mirror_wake
+        data:
+          brightness: "{{ 30 if is_state('input_boolean.mirror_night', 'on') else 102 }}"
+      # the existing overlay helper press from doorbell-camera-performance.md section 3 goes here

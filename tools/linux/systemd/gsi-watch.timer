@@ -1,0 +1,11 @@
+# Weekly run of gsi-watch.service; Persistent=true catches up after the PC was off at the scheduled time.
+[Unit]
+Description=Weekly check for a new Android 17 GSI release for the SATS mirror
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

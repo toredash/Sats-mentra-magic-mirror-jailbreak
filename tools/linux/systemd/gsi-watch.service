@@ -1,0 +1,14 @@
+# User service for tools/linux/gsi-watch.sh: checks Doze-off's Infinity-X A17 GSI releases and notifies on a new one.
+# Needs SATS_MIRROR_REPO=<repo dir> in ~/.config/sats-mirror/gsi-update.conf (the same file gsi-update.sh reads).
+# Enable (see docs/linux-notes.md): systemctl --user link <repo>/tools/linux/systemd/gsi-watch.service
+#                                   systemctl --user enable --now <repo>/tools/linux/systemd/gsi-watch.timer
+[Unit]
+Description=Check for a new Android 17 GSI release for the SATS mirror
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/sats-mirror/gsi-update.conf
+ExecStart=/usr/bin/env bash -c 'exec "$SATS_MIRROR_REPO/tools/linux/gsi-watch.sh"'
+Nice=10

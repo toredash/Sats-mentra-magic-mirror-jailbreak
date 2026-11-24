@@ -1,0 +1,25 @@
+# SATS mirror: power/wake services (docs/wall-panel-power-wake.md). To merge into the zz_mirror.rc that
+# gsi-mirror-extras.sh writes; the three scripts go to /system/etc/mirror (mode 755, label system_file).
+# tw_daemon replaces the v1 service of the same name (same block, new script).
+
+on property:sys.boot_completed=1
+    start wifi_keepawake
+    start mirror_ctl
+
+service tw_daemon /system/bin/sh /system/etc/mirror/tw_daemon.sh
+    user root
+    group root input shell
+    seclabel u:r:shell:s0
+    disabled
+
+service wifi_keepawake /system/bin/sh /system/etc/mirror/wifi_keepawake.sh
+    user root
+    group root wifi inet net_admin net_raw shell
+    seclabel u:r:shell:s0
+    disabled
+
+service mirror_ctl /system/bin/sh /system/etc/mirror/mirror_ctl.sh serve
+    user root
+    group root inet net_admin shell input
+    seclabel u:r:shell:s0
+    disabled
