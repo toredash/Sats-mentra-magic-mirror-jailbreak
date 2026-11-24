@@ -85,11 +85,12 @@ A third unit was backed up, unlocked and tested from a Linux PC, without root on
 
 - **[docs/linux-notes.md](docs/linux-notes.md)**: the step-by-step recipe ("How to reproduce"), backup/verify scripts, the full run log and known issues.
 - [docs/android17-feasibility.md](docs/android17-feasibility.md): Android 17 status and the original GO/NO-GO study.
-- [docs/wall-panel-power-wake.md](docs/wall-panel-power-wake.md): Wi-Fi awake with the screen off (in the image), plus designs for HA wake/sleep, night power and touch-to-wake v2 (not integrated yet).
+- [docs/wall-panel-power-wake.md](docs/wall-panel-power-wake.md): Wi-Fi awake with the screen off (in the image), touch-to-wake v2 (in the image), plus designs for HA wake/sleep and night power.
 - [docs/optimization-ideas.md](docs/optimization-ideas.md): presence wake and further tuning ideas for the GSI.
 - [docs/android-version-comparison.md](docs/android-version-comparison.md): Android 10/13/16/17 measured side by side, which to pick, Android 16 alternatives and wall-panel tuning.
 - [docs/hardware.md](docs/hardware.md): ports, chips and buses (USB-A/C, RJ45, antennas, Wi-Fi/BT, camera, codecs).
 - [docs/display.md](docs/display.md): display, touch, backlight and sensor facts (only the MPU6500 accelerometer/gyroscope is real).
+- [docs/display-performance-analysis.md](docs/display-performance-analysis.md): Android 17 measured on the mirror: scrolling, thermals, touch-to-wake (0.5 s), presence detector, boot time, idle cost and services.
 - [docs/kernel-feasibility.md](docs/kernel-feasibility.md): could a newer kernel be built? (hardware inventory; partly overtaken by the community GSIs).
 
 ## Another unit: notes from a macOS run (fork by Olsenius)
