@@ -19,6 +19,13 @@ dfsw() { printf '%s\n' "$@" > "$W/cmds"; debugfs -w -f "$W/cmds" "$IMG" 2>&1 | g
 
 echo "== extract NetBpfLoad from the tethering APEX"
 dfs "dump /system/apex/com.android.tethering.apex $W/teth.apex"
+if [[ ! -s $W/teth.apex ]]; then
+  # Infinity-X 4.3 (2026-12-05) ships it compressed: a .capex is a zip whose original_apex is the plain .apex.
+  # apexd decompresses it at boot to /data/apex/decompressed; the mount point /apex/com.android.tethering is the same.
+  dfs "dump /system/apex/com.android.tethering.capex $W/teth.capex"
+  [[ -s $W/teth.capex ]] || { echo "no com.android.tethering.apex or .capex in /system/apex"; exit 1; }
+  unzip -q -o "$W/teth.capex" original_apex -d "$W" && mv "$W/original_apex" "$W/teth.apex"
+fi
 unzip -q -o "$W/teth.apex" apex_payload.img -d "$W"
 debugfs -R "dump /bin/netbpfload $W/netbpfload.orig" "$W/apex_payload.img" 2>/dev/null
 [[ -s $W/netbpfload.orig ]] || { echo "no /bin/netbpfload in the tethering APEX"; exit 1; }

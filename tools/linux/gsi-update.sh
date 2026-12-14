@@ -27,6 +27,9 @@
 #   GSI_REPO      GitHub repo [Doze-off/ProjectInfinity-X_gsi]   GSI_VARIANT  VANILLA | GAPPS | MICROG [VANILLA]
 #   GSI_MATCH     regex a release name/tag must match [A17]      GSI_IMG_SIZE image size, = the DSU slot [4096M]
 #   GSI_EXTRA_PROPS  EXTRA_PROPS for gsi-prep.sh [the Android 17 set from docs/linux-notes.md]
+#   GSI_PIN_SECURITY_PATCH  YYYY-MM-DD: keep this security patch label (gsi-fixes.d/60-pin-security-patch). Needed
+#                 when updating over existing guest data: keymaster@3.0 can't upgrade its keys to a newer patch level,
+#                 so a newer label = "decryptWithKeystoreKey failed" and no boot. [unset = the release's own label]
 #   EXTRA_FIXES   space-separated scripts run after the standard steps, each as `<script> <img> <repo dir>` (env:
 #                 GSI_TAG, GSI_ASSET). Also every executable file in tools/linux/gsi-fixes.d/ and $GSI_WORK/fixes.d/,
 #                 in name order. A fix must work on the unmounted image (debugfs), be idempotent, exit non-zero on error.

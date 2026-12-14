@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Android 17 on the SATS mirror: optionally keep the security patch LABEL of an older build, so a GSI update does not
+# lock the guest out of its own data.
+# Why: the stock keymaster@3.0 binds every key blob to the OS patch level. A newer GSI (e.g. Infinity-X 4.3,
+# 2026-12-01) raises ro.build.version.security_patch; keystore2 then answers vold's createOperation with
+# KEY_REQUIRES_UPGRADE (-62), the key upgrade does not happen on this keymaster, "decryptWithKeystoreKey failed",
+# enablefilecrypto fails, /data/vendor etc. give "Required key not available" and the boot never completes
+# (seen 2026-12-14 installing infx-4.3-20261205 over 4.2-20261120 data).
+# Set GSI_PIN_SECURITY_PATCH=YYYY-MM-DD (the level the guest data was created/last upgraded with) to rewrite
+# ro.build.version.security_patch in every prop file that sets it. NOTE: /system/product/etc/build.prop sets it too
+# and is loaded after /system/build.prop, so it wins; pinning only /system/build.prop has no effect.
+# Only the label changes; the patches in the image are the new ones. Without the variable this script does nothing.
+# Wiping the guest data is the alternative (keys are then created at the new level). Idempotent.
+# Usage: <img> [repo dir, unused]
+set -euo pipefail
+IMG=${1:?prepared A17 system img}
+PIN=${GSI_PIN_SECURITY_PATCH:-}
+[[ -z $PIN ]] && { echo "GSI_PIN_SECURITY_PATCH not set: security patch label left as is"; exit 0; }
+[[ $PIN =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "GSI_PIN_SECURITY_PATCH must be YYYY-MM-DD"; exit 1; }
+W=$(mktemp -d -p "$(dirname "$IMG")"); trap 'rm -rf "$W"' EXIT
+dfs() { debugfs -R "$1" "$IMG" 2>/dev/null; }
+KEY='ro.build.version.security_patch'
+n=0
+for f in /system/build.prop /system/product/etc/build.prop /system/system_ext/etc/build.prop \
+         /system/system_dlkm/etc/build.prop /system/etc/prop.default; do
+  t="$W/$(echo "$f" | tr / _)"
+  dfs "dump $f $t"
+  [[ -s $t ]] || continue
+  grep -q "^$KEY=" "$t" || continue
+  old=$(sed -n "s/^$KEY=//p" "$t" | head -1)
+  if [[ $old == "$PIN" ]] && ! grep "^$KEY=" "$t" | grep -qv "=$PIN$"; then echo "$f: already $PIN"; continue; fi
+  sed -i "s/^$KEY=.*/$KEY=$PIN/" "$t"
+  rm -f "$W/lab"; dfs "ea_get -f $W/lab $f security.selinux" >/dev/null
+  [[ -s $W/lab ]] || { echo "no label on $f"; exit 1; }
+  printf '%s\n' "rm $f" "write $t $f" "set_inode_field $f mode 0100644" "set_inode_field $f uid 0" \
+    "set_inode_field $f gid 0" "ea_set -f $W/lab $f security.selinux" > "$W/cmds"
+  debugfs -w -f "$W/cmds" "$IMG" 2>&1 | grep -iE 'error|not found|exists' && exit 1
+  dfs "cat $f" | grep "^$KEY=" | grep -qv "=$PIN$" && { echo "rewrite of $f failed"; exit 1; }
+  echo "$f: $KEY $old -> $PIN"; n=$((n+1))
+done
+e2fsck -fn "$IMG" >/dev/null || { echo "e2fsck found problems"; exit 1; }
+echo "security patch label pinned to $PIN ($n file(s) changed)"
